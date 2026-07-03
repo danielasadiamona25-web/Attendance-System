@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Attendance</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+</head>
+<body>
+
+    <header class="app-bar">
+        <div class="header-left">
+            <button class="icon-btn menu-toggle" onclick="toggleSidebar()">
+                <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+            </button>
+            <span class="logo" id="mainAppTitle">Classroom Attendance</span>
+        </div>
+        <div class="header-right">
+            <div class="add-menu-container desktop-header-container" id="desktopAddWrapper">
+                <button class="desktop-header-btn" onclick="toggleAddDropdown(event, 'desktopAddDropdown')">
+                    <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    <span>Add</span>
+                </button>
+                <div class="add-dropdown-menu desktop-dropdown" id="desktopAddDropdown">
+                    <button onclick="openCreateForm(event)">Create Class</button>
+                    <button onclick="handleMenuAction(event, 'Join Class')">Join Class</button>
+                </div>
+            </div>
+
+            <div class="profile-container">
+                <img src="https://via.placeholder.com/32" alt="Profile" class="avatar-img">
+            </div>
+        </div>
+    </header>
+
+    <aside class="sidebar" id="sidebarMenu">
+        <ul class="sidebar-menu">
+            <li class="menu-item active" id="menuHome" onclick="switchView('home')">
+                <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                <span>Home</span>
+            </li>
+            
+            <div id="teachingSection" style="display: none;">
+                <hr class="sidebar-divider">
+                <p class="sidebar-section-title">Teaching</p>
+                <ul class="sidebar-menu" id="teachingList"></ul>
+            </div>
+
+            <hr class="sidebar-divider">
+            <p class="sidebar-section-title">Enrolled</p>
+            <li class="menu-item enrolled-item" data-class-id="card-1" onclick="openClassWorkspace('SOIL03 - Principles and Practices', 'card-1')">
+                <div class="menu-avatar-dot purple-dot">S</div>
+                <span class="truncate">SOIL03</span>
+            </li>
+            <li class="menu-item enrolled-item" data-class-id="card-2" onclick="openClassWorkspace('BSIT 3A - Web System', 'card-2')">
+                <div class="menu-avatar-dot teal-dot">B</div>
+                <span class="truncate">BSIT 3A</span>
+            </li>
+            <li class="menu-item enrolled-item" data-class-id="card-3" onclick="openClassWorkspace('SIA - BSIT 3A', 'card-3')">
+                <div class="menu-avatar-dot blue-dot">S</div>
+                <span class="truncate">SIA-BSIT-3A</span>
+            </li>
+            <hr class="sidebar-divider">
+            <li class="menu-item" id="menuArchive" onclick="switchView('archive')">
+                <svg viewBox="0 0 24 24"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM6.24 5h11.52l.83 1H5.41l.83-1zM5 19V8h14v11H5zm11-5.5H8v2h8v-2z"/></svg>
+                <span>Archived Classes</span>
+            </li>
+        </ul>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <div class="modal-overlay" id="createFormModal" onclick="closeCreateForm()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 class="modal-title">Create Class</h3>
+            <form id="newClassForm" onsubmit="triggerCreationValidation(event)">
+                <div class="form-field">
+                    <input type="text" id="formClassName" placeholder="Class name (required)" required autocomplete="off">
+                </div>
+                <div class="form-field">
+                    <input type="text" id="formSection" placeholder="Section" autocomplete="off">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="modal-btn btn-no" onclick="closeCreateForm()">Cancel</button>
+                    <button type="submit" class="modal-btn btn-yes font-blue-btn">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="validateCreationModal" onclick="closeValidationModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 class="modal-title">Confirm Class Creation</h3>
+            <p class="modal-body">Are you sure you want to create this class?</p>
+            <div class="modal-actions">
+                <button class="modal-btn btn-no" onclick="closeValidationModal()">Cancel</button>
+                <button class="modal-btn btn-yes" id="finalCommitCreateBtn">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="confirmModal" onclick="closeModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 class="modal-title">Delete Class</h3>
+            <p class="modal-body">Are you sure you want to delete this class permanently?</p>
+            <div class="modal-actions">
+                <button class="modal-btn btn-no" onclick="closeModal()">No</button>
+                <button class="modal-btn btn-yes red-accent-btn" id="confirmDeleteBtn">Yes</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="attendancePromptModal" onclick="closeAttendanceModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 class="modal-title">New Attendance Session</h3>
+            <form id="newAttendanceForm" onsubmit="triggerAttendanceValidation(event)">
+                <div class="form-field">
+                    <input type="text" id="attnTitleInput" placeholder="Attendance Title (e.g., Session Midterms)" required autocomplete="off">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="modal-btn btn-no" onclick="closeAttendanceModal()">Cancel</button>
+                    <button type="submit" class="modal-btn btn-yes font-blue-btn">Next</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="validateAttendanceModal" onclick="closeValidationAttendanceModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <h3 class="modal-title">Confirm Session Posting</h3>
+            <p class="modal-body">This will immediately create and open the live dynamic looping QR attendance scanner board.</p>
+            <div class="modal-actions">
+                <button class="modal-btn btn-no" onclick="closeValidationAttendanceModal()">Cancel</button>
+                <button class="modal-btn btn-yes" id="finalCommitAttendanceBtn">Post Session</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="workspace">
+        <main class="content">
+            
+            <div id="gridWrapperContainer">
+                <div id="emptyState" class="empty-state-msg" style="display: none;">No classes here.</div>
+                <div class="card-grid" id="mainCardGrid">
+
+                    <div class="class-card grad-purple" id="card-1" onclick="selectCard(this, 'SOIL03 - Principles and Practices')">
+                        <div class="card-top">
+                            <h2 class="class-title">SOIL03 - Principles and...</h2>
+                            <div class="options-menu-container">
+                                <button class="card-options" onclick="toggleDropdown(event, 'drop1')">
+                                    <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                                </button>
+                                <div class="dropdown-menu" id="drop1">
+                                    <button class="dropdown-item danger delete-action-btn" onclick="confirmDelete(event, 'card-1')">Delete</button>
+                                    <button class="dropdown-item visibility-action-btn" onclick="toggleArchiveStatus(event, 'card-1')">Hide</button>
+                                    <button class="dropdown-item cancel-action-btn" onclick="handleMenuAction(event, 'Cancel')">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="class-subtitle">BSIT 3A</p>
+                        <div class="card-bottom"><span class="instructor">Ermalyn Galo</span></div>
+                    </div>
+
+                    <div class="class-card grad-dark-teal" id="card-2" onclick="selectCard(this, 'BSIT 3A - Web System')">
+                        <div class="card-top">
+                            <h2 class="class-title">BSIT 3A-Web System and...</h2>
+                            <div class="options-menu-container">
+                                <button class="card-options" onclick="toggleDropdown(event, 'drop2')">
+                                    <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                                </button>
+                                <div class="dropdown-menu" id="drop2">
+                                    <button class="dropdown-item danger delete-action-btn" onclick="confirmDelete(event, 'card-2')">Delete</button>
+                                    <button class="dropdown-item visibility-action-btn" onclick="toggleArchiveStatus(event, 'card-2')">Hide</button>
+                                    <button class="dropdown-item cancel-action-btn" onclick="handleMenuAction(event, 'Cancel')">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="class-subtitle">1st Semester</p>
+                        <div class="card-bottom"><span class="instructor">Renel DUMLAO</span></div>
+                    </div>
+
+                    <div class="class-card grad-blue" id="card-3" onclick="selectCard(this, 'SIA - BSIT 3A')">
+                        <div class="card-top">
+                            <h2 class="class-title">SIA-BSIT-3A</h2>
+                            <div class="options-menu-container">
+                                <button class="card-options" onclick="toggleDropdown(event, 'drop3')">
+                                    <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                                </button>
+                                <div class="dropdown-menu" id="drop3">
+                                    <button class="dropdown-item danger delete-action-btn" onclick="confirmDelete(event, 'card-3')">Delete</button>
+                                    <button class="dropdown-item visibility-action-btn" onclick="toggleArchiveStatus(event, 'card-3')">Hide</button>
+                                    <button class="dropdown-item cancel-action-btn" onclick="handleMenuAction(event, 'Cancel')">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="class-subtitle">A</p>
+                        <div class="card-bottom"><span class="instructor">Bryan Paul Danganan</span></div>
+                    </div>
+
+                </div>
+            </div>
+
+            <div id="classWorkspaceContainer" style="display: none;">
+                <div class="class-banner grad-blue">
+                    <button class="back-link-btn" onclick="switchView('home')">
+                        <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                        Back to Classes
+                    </button>
+                    <h1 id="currentActiveClassName" class="banner-title">Class Title</h1>
+                </div>
+
+                <div class="share-box-card" onclick="openAttendanceModal()">
+                    <div class="share-avatar-dot">A</div>
+                    <div class="share-placeholder-text">Add attendance session for this class...</div>
+                </div>
+
+                <div class="stream-feed-list" id="attendanceFeedList"></div>
+            </div>
+
+            <div id="qrProjectorContainer" style="display: none;">
+                <div class="qr-layout-card">
+                    <h1 class="qr-main-title" id="qrClassHeader">Class Attendance QR</h1>
+                    <p class="qr-sub-instructions" id="qrSessionSubtitle">Scan this screen using your phone. Expired codes will be rejected.</p>
+                    
+                    <div id="qrcode" class="qr-graphic-box"></div>
+                    
+                    <div class="timer-badge-container">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="timer-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Refreshes in: <span id="timer">00:05</span></span>
+                    </div>
+
+                    <div class="token-debug-panel">
+                        <strong>Active Token:</strong> <span id="token-display">Generating...</span>
+                    </div>
+
+                    <button class="close-projector-btn" onclick="closeQRProjector()">Close Live QR Broadcast</button>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div class="add-menu-container mobile-fab-container" id="mobileAddWrapper">
+        <button class="fab" onclick="toggleAddDropdown(event, 'mobileAddDropdown')">
+            <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </button>
+        <div class="add-dropdown-menu mobile-dropdown" id="mobileAddDropdown">
+            <button onclick="openCreateForm(event)">Create Class</button>
+            <button onclick="handleMenuAction(event, 'Join Class')">Join Class</button>
+        </div>
+    </div>
+
+    <script>
+        // Token Rotation Control Registers
+        const SECRET_KEY = "MySuperSecretClassKey123"; 
+        const REFRESH_INTERVAL = 5; 
+        
+        let timeLeft = REFRESH_INTERVAL;
+        let qrContainer = document.getElementById("qrcode");
+        let qrcode = null;
+        let qrCountdownInterval = null;
+        let selectedClassScope = "card-1";
+
+        let cardToDeleteId = null;
+        let currentActiveView = 'home';
+        let uniqueIdCounter = 4;
+
+        // Structured storage holding locked historical records arrays 
+        let attendanceDatabase = {
+            'card-1': [{ title: 'Orientation Attendance', timestamp: 'July 3, 2026, 08:30 AM', students: ['Alice Johnson', 'Bob Smith', 'Diana Prince'] }],
+            'card-2': [{ title: 'Laboratory Activity 1', timestamp: 'July 3, 2026, 01:15 PM', students: ['Bob Smith', 'Charlie Brown'] }],
+            'card-3': []
+        };
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebarMenu');
+            const overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('visible');
+        }
+
+        /* CARD SELECTOR CORE INTERACTION ROUTINES */
+        function selectCard(cardElement, fullClassName) {
+            // Check if dropdown trigger click was executed
+            if (document.querySelector('.dropdown-menu.show')) return;
+            openClassWorkspace(fullClassName, cardElement.id);
+        }
+
+        function openClassWorkspace(className, classId) {
+            currentActiveView = 'class-stream';
+            selectedClassScope = classId;
+
+            document.getElementById('gridWrapperContainer').style.display = 'none';
+            document.getElementById('qrProjectorContainer').style.display = 'none';
+            document.getElementById('classWorkspaceContainer').style.display = 'block';
+            
+            document.getElementById('currentActiveClassName').innerText = className;
+            
+            document.getElementById('desktopAddWrapper').style.display = 'none';
+            document.getElementById('mobileAddWrapper').style.display = 'none';
+
+            renderAttendanceFeed(classId);
+        }
+
+        /* 3-DOT INTERACTION CONTROLLER DECK ROUTINES */
+        function toggleDropdown(event, id) {
+            event.stopPropagation(); 
+            const targetMenu = document.getElementById(id);
+            const parentCard = targetMenu.closest('.class-card');
+            const isAlreadyOpen = targetMenu.classList.contains('show');
+            
+            closeAllDropdowns();
+            
+            if (!isAlreadyOpen) {
+                targetMenu.classList.add('show');
+                parentCard.classList.add('menu-open');
+            }
+        }
+
+        function handleMenuAction(event, actionName) {
+            event.stopPropagation(); 
+            closeAllDropdowns();
+        }
+
+        /* ARCHIVE VISIBILITY TOGGLE HANDLING LOOPS ENGINE */
+        function toggleArchiveStatus(event, cardId) {
+            event.stopPropagation();
+            closeAllDropdowns();
+
+            const card = document.getElementById(cardId);
+            const matchingSidebarItem = document.querySelector(`[data-class-id="${cardId}"]`);
+
+            if (card) {
+                card.style.opacity = '0';
+                card.style.transform = 'scale(0.9)';
+                
+                setTimeout(() => {
+                    const actionButton = card.querySelector('.visibility-action-btn');
+                    const deleteButton = card.querySelector('.delete-action-btn');
+                    const cancelButton = card.querySelector('.cancel-action-btn');
+                    
+                    if (card.classList.contains('hidden-archive')) {
+                        card.classList.remove('hidden-archive');
+                        if (actionButton) actionButton.innerText = "Hide";
+                        if (deleteButton) deleteButton.style.display = 'block';
+                        if (cancelButton) cancelButton.style.display = 'block';
+                        if (matchingSidebarItem) matchingSidebarItem.style.display = 'flex';
+                    } else {
+                        card.classList.add('hidden-archive');
+                        if (actionButton) actionButton.innerText = "Unhide";
+                        if (deleteButton) deleteButton.style.display = 'none';
+                        if (cancelButton) cancelButton.style.display = 'none';
+                        if (matchingSidebarItem) matchingSidebarItem.style.display = 'none';
+                    }
+                    
+                    card.style.opacity = '';
+                    card.style.transform = '';
+                    refreshViewLayout();
+                }, 200);
+            }
+        }
+
+        /* DELETE CONTROLLER FLOWS PIPELINES */
+        function confirmDelete(event, cardId) {
+            event.stopPropagation(); 
+            closeAllDropdowns();
+            
+            cardToDeleteId = cardId;
+            document.getElementById('confirmModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('confirmModal').classList.remove('active');
+            cardToDeleteId = null;
+        }
+
+        document.getElementById('confirmDeleteBtn').onclick = function() {
+            if (cardToDeleteId) {
+                const targetCard = document.getElementById(cardToDeleteId);
+                const matchingSidebarItem = document.querySelector(`[data-class-id="${cardToDeleteId}"]`);
+                
+                if (targetCard) {
+                    targetCard.style.opacity = '0';
+                    targetCard.style.transform = 'scale(0.9)';
+                    setTimeout(() => {
+                        targetCard.remove();
+                        if (matchingSidebarItem) matchingSidebarItem.remove();
+                        refreshViewLayout();
+                    }, 200);
+                }
+            }
+            closeModal();
+        };
+
+        /* CLASS CREATION STEPS ROUTINES PROCESSORS */
+        function openCreateForm(event) {
+            event.stopPropagation();
+            closeAllDropdowns();
+            document.getElementById('newClassForm').reset();
+            document.getElementById('createFormModal').classList.add('active');
+        }
+        function closeCreateForm() { document.getElementById('createFormModal').classList.remove('active'); }
+        function triggerCreationValidation(event) { event.preventDefault(); document.getElementById('validateCreationModal').classList.add('active'); }
+        function closeValidationModal() { document.getElementById('validateCreationModal').classList.remove('active'); }
+
+        document.getElementById('finalCommitCreateBtn').onclick = function() {
+            const className = document.getElementById('formClassName').value;
+            const section = document.getElementById('formSection').value || "General";
+            const newId = `card-${uniqueIdCounter++}`;
+            
+            attendanceDatabase[newId] = [];
+
+            const cardHTML = `
+                <div class="class-card grad-blue" id="${newId}" onclick="selectCard(this, '${className}')">
+                    <div class="card-top">
+                        <h2 class="class-title">${className}</h2>
+                        <div class="options-menu-container">
+                            <button class="card-options" onclick="toggleDropdown(event, 'drop-${newId}')">
+                                <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                            </button>
+                            <div class="dropdown-menu" id="drop-${newId}">
+                                <button class="dropdown-item danger delete-action-btn" onclick="confirmDelete(event, '${newId}')">Delete</button>
+                                <button class="dropdown-item visibility-action-btn" onclick="toggleArchiveStatus(event, '${newId}')">Hide</button>
+                                <button class="dropdown-item cancel-action-btn" onclick="handleMenuAction(event, 'Cancel')">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="class-subtitle">${section}</p>
+                    <div class="card-bottom"><span class="instructor">You</span></div>
+                </div>`;
+            document.getElementById('mainCardGrid').insertAdjacentHTML('beforeend', cardHTML);
+
+            const sidebarHTML = `
+                <li class="menu-item enrolled-item" data-class-id="${newId}" onclick="openClassWorkspace('${className}', '${newId}')">
+                    <div class="menu-avatar-dot blue-dot">${className.charAt(0).toUpperCase()}</div>
+                    <span class="truncate">${className}</span>
+                </li>`;
+            document.getElementById('teachingList').insertAdjacentHTML('beforeend', sidebarHTML);
+            document.getElementById('teachingSection').style.display = 'block'; 
+
+            closeValidationModal();
+            closeCreateForm();
+            refreshViewLayout();
+        };
+
+        /* ATTENDANCE WORKSPACE FEED CONTROL LOOPS */
+        function openAttendanceModal() {
+            document.getElementById('newAttendanceForm').reset();
+            document.getElementById('attendancePromptModal').classList.add('active');
+        }
+        function closeAttendanceModal() { document.getElementById('attendancePromptModal').classList.remove('active'); }
+        function triggerAttendanceValidation(e) { e.preventDefault(); document.getElementById('validateAttendanceModal').classList.add('active'); }
+        function closeValidationAttendanceModal() { document.getElementById('validateAttendanceModal').classList.remove('active'); }
+
+        document.getElementById('finalCommitAttendanceBtn').onclick = function() {
+            const userTitle = document.getElementById('attnTitleInput').value;
+            const now = new Date();
+            const timeFormatted = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + 
+                                  ', ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+            if (!attendanceDatabase[selectedClassScope]) attendanceDatabase[selectedClassScope] = [];
+
+            attendanceDatabase[selectedClassScope].unshift({
+                title: userTitle,
+                timestamp: timeFormatted,
+                students: ['Alice Johnson', 'Charlie Brown', 'Diana Prince', 'Renel Dumlao']
+            });
+
+            closeValidationAttendanceModal();
+            closeAttendanceModal();
+            renderAttendanceFeed(selectedClassScope);
+            launchQRProjector(userTitle);
+        };
+
+        function renderAttendanceFeed(classId) {
+            const feedList = document.getElementById('attendanceFeedList');
+            feedList.innerHTML = '';
+            const items = attendanceDatabase[classId] || [];
+
+            if (items.length === 0) {
+                feedList.innerHTML = `<div class="empty-state-msg">No attendance logs available for this class stream.</div>`;
+                return;
+            }
+
+            items.forEach(session => {
+                let studentListHTML = '';
+                session.students.forEach(s => {
+                    studentListHTML += `<li><span class="checked-icon">✓</span> ${s}</li>`;
+                });
+
+                const postHTML = `
+                    <div class="feed-post-card">
+                        <div class="post-header-meta">
+                            <div class="post-title-row">
+                                <svg class="post-icon" viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                                <div>
+                                    <h3 class="post-heading">${session.title}</h3>
+                                    <p class="post-date">${session.timestamp}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="post-body-content">
+                            <p class="summary-total-label">Verified Student Attendees (${session.students.length})</p>
+                            <ul class="locked-student-list">${studentListHTML}</ul>
+                        </div>
+                    </div>`;
+                feedList.insertAdjacentHTML('beforeend', postHTML);
+            });
+        }
+
+        /* REFRESH COUNTDOWN LOOP CRYPTO QR IMPLEMENTATION */
+        function launchQRProjector(title) {
+            document.getElementById('classWorkspaceContainer').style.display = 'none';
+            document.getElementById('qrProjectorContainer').style.display = 'flex';
+            document.getElementById('qrSessionSubtitle').innerText = `Scan screen for: ${title}. Expired data tokens deny student entry automatically.`;
+            
+            timeLeft = REFRESH_INTERVAL;
+            updateQRCode();
+            startCountdown();
+        }
+
+        function closeQRProjector() {
+            if (qrCountdownInterval) clearInterval(qrCountdownInterval);
+            openClassWorkspace(document.getElementById('currentActiveClassName').innerText, selectedClassScope);
+        }
+
+        function generateTimeBasedToken() {
+            const currentBlock = Math.floor(Date.now() / (REFRESH_INTERVAL * 1000));
+            const rawString = `${selectedClassScope}_${SECRET_KEY}_${currentBlock}`;
+            return CryptoJS.SHA256(rawString).toString(CryptoJS.enc.Hex).substring(0, 16);
+        }
+
+        function updateQRCode() {
+            const currentToken = generateTimeBasedToken();
+            const qrData = JSON.stringify({ classId: selectedClassScope, token: currentToken });
+
+            document.getElementById("token-display").innerText = currentToken;
+
+            if (qrcode === null) {
+                qrcode = new QRCode(qrContainer, {
+                    text: qrData,
+                    width: 240,
+                    height: 240,
+                    colorDark : "#1f2937",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+            } else {
+                qrcode.clear();
+                qrcode.makeCode(qrData);
+            }
+        }
+
+        function startCountdown() {
+            if (qrCountdownInterval) clearInterval(qrCountdownInterval);
+            qrCountdownInterval = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    updateQRCode();
+                    timeLeft = REFRESH_INTERVAL; 
+                }
+                let minutes = Math.floor(timeLeft / 60);
+                let seconds = timeLeft % 60;
+                document.getElementById("timer").innerText = 
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        /* INTERFACE GLOBAL STATE MANAGER SYSTEM VIEW CONTROLLERS */
+        function switchView(viewMode) {
+            currentActiveView = viewMode;
+            if(document.getElementById('sidebarMenu').classList.contains('open')) toggleSidebar();
+
+            const menuHome = document.getElementById('menuHome');
+            const menuArchive = document.getElementById('menuArchive');
+
+            document.getElementById('gridWrapperContainer').style.display = 'block';
+            document.getElementById('classWorkspaceContainer').style.display = 'none';
+            document.getElementById('qrProjectorContainer').style.display = 'none';
+            
+            document.getElementById('desktopAddWrapper').style.display = '';
+            if(window.innerWidth < 768) document.getElementById('mobileAddWrapper').style.display = 'block';
+
+            if (viewMode === 'home') {
+                menuHome.classList.add('active');
+                menuArchive.classList.remove('active');
+            } else {
+                menuHome.classList.remove('active');
+                menuArchive.classList.add('active');
+            }
+            refreshViewLayout();
+        }
+
+        function refreshViewLayout() {
+            if (currentActiveView === 'class-stream') return;
+            
+            let visibleCardsCount = 0;
+            const cards = document.querySelectorAll('.class-card');
+
+            cards.forEach(card => {
+                const isArchived = card.classList.contains('hidden-archive');
+                if (currentActiveView === 'home') {
+                    if (!isArchived) { card.style.display = 'flex'; visibleCardsCount++; } 
+                    else { card.style.display = 'none'; }
+                } else if (currentActiveView === 'archive') {
+                    if (isArchived) { card.style.display = 'flex'; visibleCardsCount++; } 
+                    else { card.style.display = 'none'; }
+                }
+            });
+            document.getElementById('emptyState').style.display = (visibleCardsCount === 0) ? 'block' : 'none';
+        }
+
+        function toggleAddDropdown(event, id) {
+            event.stopPropagation();
+            closeAllDropdowns();
+            const targetMenu = document.getElementById(id);
+            if(targetMenu) targetMenu.classList.toggle('show');
+        }
+
+        function closeAllDropdowns() {
+            document.querySelectorAll('.dropdown-menu, .add-dropdown-menu').forEach(m => m.classList.remove('show'));
+            document.querySelectorAll('.class-card').forEach(c => c.classList.remove('menu-open'));
+        }
+
+        window.onclick = function(e) {
+            if (!e.target.closest('.options-menu-container') && !e.target.closest('.add-menu-container')) closeAllDropdowns();
+        }
+        window.onresize = function() {
+            if (currentActiveView !== 'class-stream') {
+                document.getElementById('mobileAddWrapper').style.display = (window.innerWidth >= 768) ? 'none' : 'block';
+            }
+        }
+    </script>
+</body>
+</html>
